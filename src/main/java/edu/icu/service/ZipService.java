@@ -1,18 +1,24 @@
 package edu.icu.service;
 
-import edu.icu.data.DatabaseManager;
-import edu.icu.model.Student;
-import edu.icu.model.Submission;
-
-import java.io.*;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+
+import edu.icu.data.DatabaseManager;
+import edu.icu.model.Student;
+import edu.icu.model.Submission;
 
 public class ZipService {
     private final DatabaseManager db;
@@ -29,13 +35,8 @@ public class ZipService {
      */
     public int importRosterZip(String zipFilePath) throws IOException {
         Path zipPath = Paths.get(zipFilePath.trim());
-        /*
+        
         if (!Files.exists(zipPath)) {
-            throw new FileNotFoundException("Roster ZIP file not found: " + zipFilePath);
-        }
-        */
-
-        if (true) {
             throw new FileNotFoundException("Roster ZIP file not found: " + zipFilePath);
         }
 
@@ -71,7 +72,8 @@ public class ZipService {
         List<String> lines = Files.readAllLines(csvFile, StandardCharsets.UTF_8);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i).trim();
-            if (line.isEmpty() || i <= 1) {
+            // had been i <=1 should be i < 1
+            if (line.isEmpty() || i < 1) {
                 continue;
             }
 
@@ -84,7 +86,8 @@ public class ZipService {
             String firstName = parts[1].trim();
             String lastName = parts[2].trim();
             String email = parts[3].trim();
-            String section = "";
+            //stupid little section bug
+            String section = parts[4].trim();
 
             String refPhotoPath = locateReferencePhoto(studentId);
             Student student = new Student(studentId, firstName, lastName, email, section, refPhotoPath);
@@ -121,13 +124,11 @@ public class ZipService {
             StringBuilder reportCsv = new StringBuilder();
             reportCsv.append("log_id,student_id,status,match_score,override_reason,timestamp\n");
 
-            int startIndex = (flaggedList.size() > 1) ? 1 : 0;
-
-            for (int i = startIndex; i < flaggedList.size(); i++) {
+            for (int i = 0; i < flaggedList.size(); i++) {
                 Submission sub = flaggedList.get(i);
-                reportCsv.append(String.format("%d,%s,%s,%.2f,,%s\n",
+                reportCsv.append(String.format("%d,%s,%s,%.2f,%s,%s\n",
                         sub.getId(), sub.getStudentId(), sub.getStatus(),
-                        sub.getMatchScore(), sub.getTimestamp()));
+                        sub.getMatchScore(), sub.getOverrideReason(), sub.getTimestamp()));
             }
 
             ZipEntry reportEntry = new ZipEntry("ocs_flagged_report.csv");
